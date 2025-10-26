@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Smart To-Do + Notes</title>
+  <style>
+    :root{
+      --bg:#f3f4f6;
+      --card:#f7fafb;
+      --muted:#9aa4ab;
+      --accent:#7aa2d6;
+      --accent-2:#a78aa7;
+      --success:#7fb77e;
+      --danger:#ef7b7b;
+      --glass: rgba(255,255,255,0.6);
+      --radius:14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    /* Page layout */
+    html,body{height:100%;}
+    body{
+      margin:0;
+      background: linear-gradient(180deg, #f6f7fb 0%, var(--bg) 100%);
+      color:#233240;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      box-sizing:border-box;
+    }
+
+    .app {
+      width:100%;
+      max-width:980px;
+      background: linear-gradient( to bottom right, rgba(255,255,255,0.8), rgba(250,250,252,0.9) );
+      border-radius:20px;
+      box-shadow: 0 8px 30px rgba(34,50,64,0.08);
+      padding:18px;
+      box-sizing:border-box;
+      min-height:560px;
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap:18px;
+    }
+
+    /* mobile */
+    @media (max-width:880px){
+      .app { grid-template-columns: 1fr; padding:14px; min-height:640px; }
+    }
+
+    /* Sidebar / left column */
+    .sidebar {
+      background: linear-gradient(180deg, var(--card), #fbfdff);
+      border-radius:12px;
+      padding:14px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+
+    .brand {
+      display:flex; gap:12px; align-items:center;
+    }
+    .logo {
+      width:48px; height:48px; border-radius:10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display:flex; align-items:center; justify-content:center;
+      color:white; font-weight:700; font-size:20px; box-shadow:0 6px 18px rgba(122,162,214,0.18);
+    }
+    .brand h1{ margin:0; font-size:16px; letter-spacing:0.2px;}
+    .brand p{ margin:0; font-size:12px; color:var(--muted); }
+
+    .tabs {
+      display:flex; gap:8px; margin-top:6px;
+    }
+    .tab {
+      flex:1; text-align:center; padding:8px 10px; border-radius:10px;
+      font-weight:600; cursor:pointer; user-select:none; font-size:13px;
+      background:transparent; color:var(--muted); transition: all .18s;
+      border: 1px solid transparent;
+    }
+    .tab.active{
+      background:linear-gradient(180deg, rgba(255,255,255,0.6), rgba(250,250,252,0.9));
+      color: #263544;
+      border-color: rgba(34,50,64,0.05);
+      box-shadow: 0 6px 16px rgba(34,50,64,0.05);
+    }
+
+    /* Quick stats */
+    .stats { display:flex; gap:8px; }
+    .stat {
+      flex:1; background:var(--glass); border-radius:10px; padding:8px; text-align:center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
+    }
+    .stat h3{ margin:0; font-size:14px; }
+    .stat p{ margin:4px 0 0 0; font-size:12px; color:var(--muted); }
+
+    /* Main content */
+    .main {
+      background: linear-gradient(180deg, #ffffff, #fbfdff);
+      border-radius:12px; padding:18px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+      display:flex; flex-direction:column; gap:12px;
+    }
+
+    .controls { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .search {
+      flex:1; min-width:160px;
+      display:flex; gap:8px; align-items:center;
+      background:var(--card); padding:8px 10px; border-radius:10px;
+      border:1px solid rgba(34,50,64,0.04);
+    }
+    .search input{ border:0; outline:0; background:transparent; width:100%; font-size:14px; }
+
+    .add-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color:white; padding:10px 14px; border-radius:10px; border:0; cursor:pointer;
+      font-weight:700; box-shadow: 0 8px 24px rgba(122,162,214,0.18);
+    }
+
+    /* task form */
+    .form {
+      display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+      padding:10px; border-radius:12px; border:1px dashed rgba(34,50,64,0.04);
+      background: linear-gradient(180deg, rgba(250,250,252,0.8), rgba(255,255,255,0.6));
+    }
+    .form input[type="text"], .form input[type="date"], .form select {
+      padding:8px 10px; border-radius:8px; border:1px solid rgba(34,50,64,0.06); background:transparent;
+      font-size:13px; outline:none;
+    }
+    .form .small { font-size:12px; color:var(--muted); }
+
+    /* task list */
+    .task-list { display:flex; flex-direction:column; gap:8px; overflow:auto; padding-right:6px; }
+    .task {
+      display:flex; gap:10px; align-items:center; padding:10px; border-radius:12px;
+      background: linear-gradient(180deg, #ffffff, #fbfdff);
+      border:1px solid rgba(34,50,64,0.03);
+      box-shadow: 0 6px 18px rgba(34,50,64,0.03);
+    }
+    .task.done { opacity:0.75; text-decoration:line-through; }
+    .task-left{ display:flex; gap:10px; align-items:center; flex:1; min-width:0; }
+    .checkbox {
+      width:18px; height:18px; border-radius:6px; border:2px solid rgba(34,50,64,0.12); display:flex; align-items:center; justify-content:center;
+      cursor:pointer; user-select:none;
+    }
+    .checkbox.done { background:var(--success); border-color:rgba(127,183,126,0.6); color:white; font-weight:700; }
+
+    .task-body { min-width:0; }
+    .task-title { font-weight:700; font-size:14px; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .task-meta { font-size:12px; color:var(--muted); margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; }
+
+    .task-controls { display:flex; gap:6px; align-items:center; }
+    .icon-btn {
+      background:transparent; border:0; padding:8px; border-radius:8px; cursor:pointer; font-size:13px; color:var(--muted);
+    }
+    .icon-btn:hover{ background:rgba(34,50,64,0.03); color:var(--accent); }
+
+    /* notes list */
+    .notes-grid { display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; overflow:auto; }
+    @media (max-width:880px){ .notes-grid{ grid-template-columns: 1fr; } }
+    .note-card {
+      padding:12px; border-radius:12px; background: linear-gradient(180deg,#fff,#fbfdff);
+      border:1px solid rgba(34,50,64,0.03);
+      display:flex; flex-direction:column; gap:8px; min-height:80px;
+    }
+    .note-title { font-weight:700; font-size:14px; margin:0; }
+    .note-body { margin:0; font-size:13px; color:var(--muted); white-space:pre-wrap; }
+
+    /* footer small */
+    .meta { font-size:12px; color:var(--muted); display:flex; gap:8px; align-items:center; justify-content:space-between; }
+
+    /* modal */
+    .modal {
+      position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:40;
+      background: rgba(16,24,32,0.32);
+    }
+    .modal.open { display:flex; }
+    .modal-card {
+      width:100%; max-width:560px; background:white; border-radius:14px; padding:16px; box-shadow:0 18px 56px rgba(18,30,48,0.28);
+    }
+    .modal-card h3{ margin:0 0 10px 0; }
+    .modal-row{ display:flex; gap:8px; margin-bottom:10px; }
+    .modal-row input, .modal-row textarea, .modal-row select{ width:100%; padding:8px; border-radius:8px; border:1px solid rgba(34,50,64,0.06); font-size:13px; }
+
+    /* tiny helpers */
+    .pill { font-size:12px; padding:6px 8px; border-radius:999px; background:rgba(34,50,64,0.04); color:var(--muted); }
+    .empty { text-align:center; color:var(--muted); padding:26px; border-radius:10px; border:1px dashed rgba(34,50,64,0.03); background:transparent; }
+
+  </style>
+</head>
+<body>
+  <main class="app" aria-live="polite">
+    <!-- Left column -->
+    <aside class="sidebar" role="navigation" aria-label="Sidebar">
+      <div class="brand">
+        <div class="logo">ST</div>
+        <div>
+          <h1>Smart To-Do + Notes</h1>
+          <p>Responsive • Local storage • Cute & matte</p>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="tasks" role="tab" aria-selected="true">Tasks</button>
+        <button class="tab" data-tab="notes" role="tab" aria-selected="false">Notes</button>
+      </div>
+
+      <div class="stats" aria-hidden="false">
+        <div class="stat">
+          <h3 id="count-tasks">0</h3>
+          <p>Tasks</p>
+        </div>
+        <div class="stat">
+          <h3 id="count-notes">0</h3>
+          <p>Notes</p>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:auto;">
+        <div class="pill" id="status-msg">Welcome — add your first task ✨</div>
+        <div style="display:flex;gap:8px;">
+          <button class="icon-btn" id="clear-all" title="Clear all data">Clear All</button>
+          <button class="icon-btn" id="export-data" title="Export data">Export</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main area -->
+    <section class="main" id="main-area">
+      <!-- Controls -->
+      <div class="controls">
+        <div class="search" style="flex:1">
+          <input id="search" type="text" placeholder="Search tasks or notes..." aria-label="Search">
+        </div>
+        <button class="add-btn" id="open-add-task">＋ Add Task</button>
+      </div>
+
+      <!-- CONTENT: tasks or notes -->
+      <div id="content-area" style="display:flex;flex-direction:column;gap:12px;flex:1;min-height:320px;">
+        <!-- Tasks view -->
+        <div id="tasks-view">
+          <div class="form" id="task-form">
+            <input id="task-title" type="text" placeholder="Task title (e.g., Finish math assignment)" aria-label="Task title" style="flex:1">
+            <input id="task-date" type="date" aria-label="Due date">
+            <select id="task-priority" aria-label="Priority">
+              <option value="low">Low</option>
+              <option value="med" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+            <input id="task-note" type="text" placeholder="Quick note (optional)" aria-label="Task note" style="min-width:160px">
+            <button class="add-btn" id="add-task">Add</button>
+          </div>
+
+          <div style="display:flex;gap:10px;align-items:center;">
+            <div class="pill">Filter:
+              <select id="filter">
+                <option value="all">All</option>
+                <option value="active">Active</option>
+                <option value="done">Done</option>
+                <option value="today">Due Today</option>
+                <option value="high">High Priority</option>
+              </select>
+            </div>
+            <div class="pill" id="sort-pill">Sort:
+              <select id="sort">
+                <option value="created_desc">Newest</option>
+                <option value="created_asc">Oldest</option>
+                <option value="due_asc">Due Soon</option>
+                <option value="priority">Priority</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="task-list" id="task-list" aria-live="polite">
+            <!-- tasks injected here -->
+          </div>
+        </div>
+
+        <!-- Notes view -->
+        <div id="notes-view" style="display:none;">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="note-title" placeholder="Note title" style="flex:1;padding:10px;border-radius:10px;border:1px solid rgba(34,50,64,0.06);font-size:14px;">
+            <button class="add-btn" id="add-note">Add Note</button>
+          </div>
+
+          <div style="margin-top:10px;">
+            <textarea id="note-body" placeholder="Write your note here..." rows="4" style="width:100%;padding:12px;border-radius:12px;border:1px solid rgba(34,50,64,0.06);font-size:14px;"></textarea>
+          </div>
+
+          <div class="notes-grid" id="notes-grid" style="margin-top:10px;">
+            <!-- notes injected here -->
+          </div>
+        </div>
+      </div>
+
+      <div class="meta">
+        <span id="help-text">Tip: Use the search to quickly find tasks or notes.</span>
+        <small>Saved locally • No account required</small>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal for edit -->
+  <div id="modal" class="modal" role="dialog" aria-hidden="true">
+    <div class="modal-card" role="document">
+      <h3 id="modal-title">Edit item</h3>
+      <div class="modal-row">
+        <input id="modal-title-input" placeholder="Title">
+      </div>
+      <div class="modal-row" id="modal-second-row">
+        <input id="modal-date-input" type="date">
+        <select id="modal-priority-input">
+          <option value="low">Low</option>
+          <option value="med">Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+      <div class="modal-row">
+        <textarea id="modal-body-input" rows="4" placeholder="Notes / content"></textarea>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="icon-btn" id="modal-cancel">Cancel</button>
+        <button class="add-btn" id="modal-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /***********************
+     * Data model + storage
+     ***********************/
+    const STORAGE_KEYS = {
+      TASKS: 'smarttodo_tasks_v1',
+      NOTES: 'smarttodo_notes_v1'
+    };
+
+    // utilities
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+    const nowISO = () => new Date().toISOString();
+
+    function loadData(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : [];
+      } catch(e) {
+        console.error('Load error', e);
+        return [];
+      }
+    }
+    function saveData(key, data) {
+      localStorage.setItem(key, JSON.stringify(data));
+    }
+
+    // initial state
+    let tasks = loadData(STORAGE_KEYS.TASKS);
+    let notes = loadData(STORAGE_KEYS.NOTES);
+
+    /***********************
+     * DOM elements
+     ***********************/
+    const tabs = document.querySelectorAll('.tab');
+    const tasksView = document.getElementById('tasks-view');
+    const notesView = document.getElementById('notes-view');
+    const taskList = document.getElementById('task-list');
+    const notesGrid = document.getElementById('notes-grid');
+    const countTasks = document.getElementById('count-tasks');
+    const countNotes = document.getElementById('count-notes');
+    const statusMsg = document.getElementById('status-msg');
+    const searchInput = document.getElementById('search');
+
+    // form fields
+    const taskTitle = document.getElementById('task-title');
+    const taskDate = document.getElementById('task-date');
+    const taskPriority = document.getElementById('task-priority');
+    const taskNote = document.getElementById('task-note');
+    const addTaskBtn = document.getElementById('add-task');
+
+    const noteTitle = document.getElementById('note-title');
+    const noteBody = document.getElementById('note-body');
+    const addNoteBtn = document.getElementById('add-note');
+
+    const filterSelect = document.getElementById('filter');
+    const sortSelect = document.getElementById('sort');
+
+    const clearAllBtn = document.getElementById('clear-all');
+    const exportBtn = document.getElementById('export-data');
+
+    // modal
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalTitleInput = document.getElementById('modal-title-input');
+    const modalDateInput = document.getElementById('modal-date-input');
+    const modalPriorityInput = document.getElementById('modal-priority-input');
+    const modalBodyInput = document.getElementById('modal-body-input');
+    const modalCancel = document.getElementById('modal-cancel');
+    const modalSave = document.getElementById('modal-save');
+
+    let modalTarget = null; // {type:'task'|'note', id:...}
+
+    /***********************
+     * Rendering functions
+     ***********************/
+    function updateCounts(){
+      countTasks.textContent = tasks.length;
+      countNotes.textContent = notes.length;
+    }
+
+    function humanDate(d){
+      if(!d) return '';
+      const dt = new Date(d);
+      return dt.toLocaleDateString(undefined,{month:'short', day:'numeric'});
+    }
+
+    function sortTasks(list){
+      const mode = sortSelect.value;
+      const copy = [...list];
+      if(mode === 'created_desc') copy.sort((a,b)=> b.createdAt.localeCompare(a.createdAt));
+      else if(mode === 'created_asc') copy.sort((a,b)=> a.createdAt.localeCompare(b.createdAt));
+      else if(mode === 'due_asc') copy.sort((a,b)=>{
+        if(!a.dueDate) return 1;
+        if(!b.dueDate) return -1;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+      else if(mode === 'priority') {
+        const pri = {high:0, med:1, low:2};
+        copy.sort((a,b)=> (pri[a.priority] - pri[b.priority]) || b.createdAt.localeCompare(a.createdAt));
+      }
+      return copy;
+    }
+
+    function filterTasks(list){
+      const f = filterSelect.value;
+      if(f === 'all') return list;
+      if(f === 'active') return list.filter(t=> !t.done);
+      if(f === 'done') return list.filter(t=> t.done);
+      if(f === 'today'){
+        const today = new Date().toISOString().slice(0,10);
+        return list.filter(t=> t.dueDate === today);
+      }
+      if(f === 'high') return list.filter(t=> t.priority === 'high');
+      return list;
+    }
+
+    function searchFilter(list, q){
+      if(!q) return list;
+      q = q.trim().toLowerCase();
+      return list.filter(item => {
+        return (item.title && item.title.toLowerCase().includes(q))
+          || (item.note && item.note.toLowerCase().includes(q))
+          || (item.content && item.content.toLowerCase().includes(q));
+      });
+    }
+
+    function renderTasks(){
+      // apply search, filter, sort
+      const q = searchInput.value || '';
+      let visible = sortTasks(tasks);
+      visible = filterTasks(visible);
+      visible = searchFilter(visible, q);
+
+      taskList.innerHTML = '';
+      if(visible.length === 0){
+        taskList.innerHTML = `<div class="empty">No tasks found — add one using the form above.</div>`;
+      } else {
+        for(const t of visible){
+          const el = document.createElement('div');
+          el.className = 'task' + (t.done ? ' done' : '');
+          el.dataset.id = t.id;
+          el.innerHTML = `
+            <div class="task-left">
+              <div class="checkbox ${t.done ? 'done' : ''}" data-action="toggle">${t.done ? '✓' : ''}</div>
+              <div class="task-body">
+                <p class="task-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</p>
+                <div class="task-meta">
+                  <span class="pill">${t.priority === 'high' ? 'High' : t.priority === 'med' ? 'Medium' : 'Low'}</span>
+                  <span>${t.dueDate ? humanDate(t.dueDate) : ''}</span>
+                  ${t.note ? `<span title="${escapeHtml(t.note)}">• ${escapeHtml(t.note)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="task-controls">
+              <button class="icon-btn" data-action="edit" title="Edit">✎</button>
+              <button class="icon-btn" data-action="delete" title="Delete">🗑</button>
+            </div>
+          `;
+          // events by delegation later
+          taskList.appendChild(el);
+        }
+      }
+
+      updateCounts();
+      checkAllDone();
+    }
+
+    function renderNotes(){
+      const q = searchInput.value || '';
+      let visible = [...notes].sort((a,b)=> b.createdAt.localeCompare(a.createdAt));
+      visible = searchFilter(visible, q);
+      notesGrid.innerHTML = '';
+      if(visible.length === 0){
+        notesGrid.innerHTML = `<div class="empty">No notes yet — create one with the editor above.</div>`;
+      } else {
+        for(const n of visible){
+          const card = document.createElement('div');
+          card.className = 'note-card';
+          card.dataset.id = n.id;
+          card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:start;">
+              <h4 class="note-title" title="${escapeHtml(n.title)}">${escapeHtml(n.title || '(untitled)')}</h4>
+              <div style="display:flex;gap:6px;">
+                <button class="icon-btn" data-action="edit-note" title="Edit">✎</button>
+                <button class="icon-btn" data-action="del-note" title="Delete">🗑</button>
+              </div>
+            </div>
+            <p class="note-body">${escapeHtml(n.content || '')}</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;">
+              <small style="color:var(--muted)">${new Date(n.createdAt).toLocaleString()}</small>
+            </div>
+          `;
+          notesGrid.appendChild(card);
+        }
+      }
+      updateCounts();
+    }
+
+    function escapeHtml(s){
+      if(!s) return '';
+      return String(s)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    /***********************
+     * Actions
+     ***********************/
+    // Add task
+    addTaskBtn.addEventListener('click', ()=> {
+      const title = taskTitle.value.trim();
+      if(!title) {
+        alert('Please enter a task title.');
+        return;
+      }
+      const newTask = {
+        id: uid(),
+        title,
+        note: (taskNote.value || '').trim(),
+        dueDate: taskDate.value || null,
+        priority: taskPriority.value || 'med',
+        done: false,
+        createdAt: nowISO()
+      };
+      tasks.unshift(newTask);
+      saveData(STORAGE_KEYS.TASKS, tasks);
+      taskTitle.value=''; taskDate.value=''; taskPriority.value='med'; taskNote.value='';
+      renderTasks();
+      statusMsg.textContent = 'Task added ✅';
+    });
+
+    // Add note
+    addNoteBtn.addEventListener('click', ()=>{
+      const title = noteTitle.value.trim();
+      const content = noteBody.value.trim();
+      if(!title && !content){
+        alert('Add a title or some content for the note.');
+        return;
+      }
+      const newNote = {
+        id: uid(),
+        title: title || '(untitled)',
+        content,
+        createdAt: nowISO()
+      };
+      notes.unshift(newNote);
+      saveData(STORAGE_KEYS.NOTES, notes);
+      noteTitle.value=''; noteBody.value='';
+      renderNotes();
+      statusMsg.textContent = 'Note saved ✨';
+    });
+
+    // Task list delegation
+    taskList.addEventListener('click', (e)=>{
+      const btn = e.target.closest('[data-action]');
+      if(!btn) return;
+      const action = btn.dataset.action;
+      const taskEl = btn.closest('.task');
+      const id = taskEl?.dataset.id;
+      if(!id) return;
+
+      if(action === 'toggle'){
+        toggleTaskDone(id);
+      } else if(action === 'edit'){
+        openEditModal('task', id);
+      } else if(action === 'delete'){
+        if(confirm('Delete this task?')) {
+          tasks = tasks.filter(t=> t.id !== id);
+          saveData(STORAGE_KEYS.TASKS, tasks);
+          renderTasks();
+          statusMsg.textContent = 'Task deleted';
+        }
+      }
+    });
+
+    // Notes delegation
+    notesGrid.addEventListener('click', (e)=>{
+      const btn = e.target.closest('[data-action]');
+      if(!btn) return;
+      const action = btn.dataset.action;
+      const card = btn.closest('.note-card');
+      const id = card?.dataset.id;
+      if(!id) return;
+      if(action === 'edit-note'){
+        openEditModal('note', id);
+      } else if(action === 'del-note'){
+        if(confirm('Delete this note?')) {
+          notes = notes.filter(n=> n.id !== id);
+          saveData(STORAGE_KEYS.NOTES, notes);
+          renderNotes();
+          statusMsg.textContent = 'Note deleted';
+        }
+      }
+    });
+
+    function toggleTaskDone(id){
+      const t = tasks.find(x=> x.id === id);
+      if(!t) return;
+      t.done = !t.done;
+      saveData(STORAGE_KEYS.TASKS, tasks);
+      renderTasks();
+      statusMsg.textContent = t.done ? 'Nice — task completed 🎉' : 'Marked as not done';
+    }
+
+    // search, filter, sort handlers
+    searchInput.addEventListener('input', ()=> { renderTasks(); renderNotes(); });
+    filterSelect.addEventListener('change', renderTasks);
+    sortSelect.addEventListener('change', renderTasks);
+
+    // tabs switching
+    tabs.forEach(tab => {
+      tab.addEventListener('click', ()=>{
+        tabs.forEach(t=> t.classList.remove('active'));
+        tab.classList.add('active');
+        const which = tab.dataset.tab;
+        if(which === 'tasks'){
+          tasksView.style.display='block';
+          notesView.style.display='none';
+        } else {
+          tasksView.style.display='none';
+          notesView.style.display='block';
+        }
+      });
+    });
+
+    // open Add Task quick button (scroll to form)
+    document.getElementById('open-add-task').addEventListener('click', ()=>{
+      // ensure tasks tab active
+      document.querySelector('.tab[data-tab="tasks"]').click();
+      taskTitle.focus();
+      window.scrollTo({top:0,behavior:'smooth'});
+    });
+
+    // clear all data
+    clearAllBtn.addEventListener('click', ()=>{
+      if(confirm('This will delete ALL tasks and notes saved locally. Continue?')){
+        tasks = []; notes = [];
+        saveData(STORAGE_KEYS.TASKS, tasks);
+        saveData(STORAGE_KEYS.NOTES, notes);
+        renderTasks(); renderNotes();
+        statusMsg.textContent = 'All data cleared';
+      }
+    });
+
+    // export data (download JSON)
+    exportBtn.addEventListener('click', ()=>{
+      const payload = { tasks, notes, exportedAt: nowISO() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'smarttodo-export.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      statusMsg.textContent = 'Exported JSON';
+    });
+
+    /***********************
+     * Modal: edit task/note
+     ***********************/
+    function openEditModal(type, id){
+      modalTarget = { type, id };
+      modalTitleInput.value = '';
+      modalDateInput.value = '';
+      modalPriorityInput.value = 'med';
+      modalBodyInput.value = '';
+
+      if(type === 'task'){
+        const t = tasks.find(x=> x.id === id);
+        if(!t) return;
+        modalTitle.textContent = 'Edit task';
+        modalTitleInput.value = t.title;
+        modalDateInput.value = t.dueDate || '';
+        modalPriorityInput.value = t.priority || 'med';
+        modalBodyInput.value = t.note || '';
+        modalSecondRowShow(true);
+      } else {
+        const n = notes.find(x=> x.id === id);
+        if(!n) return;
+        modalTitle.textContent = 'Edit note';
+        modalTitleInput.value = n.title;
+        modalBodyInput.value = n.content || '';
+        modalSecondRowShow(false);
+      }
+
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden','false');
+      modalTitleInput.focus();
+    }
+
+    function modalSecondRowShow(show){
+      const row = document.getElementById('modal-second-row');
+      row.style.display = show ? 'flex' : 'none';
+    }
+
+    modalCancel.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e)=> {
+      if(e.target === modal) closeModal();
+    });
+
+    modalSave.addEventListener('click', ()=>{
+      if(!modalTarget) return closeModal();
+      const {type,id} = modalTarget;
+      const title = modalTitleInput.value.trim();
+      const body = modalBodyInput.value.trim();
+      if(type === 'task'){
+        if(!title){ alert('Task must have a title.'); return; }
+        const t = tasks.find(x=> x.id === id);
+        if(!t) return;
+        t.title = title;
+        t.dueDate = modalDateInput.value || null;
+        t.priority = modalPriorityInput.value || 'med';
+        t.note = body;
+        saveData(STORAGE_KEYS.TASKS, tasks);
+        renderTasks();
+        statusMsg.textContent = 'Task updated';
+      } else {
+        if(!title && !body){ alert('Add a title or content for the note.'); return; }
+        const n = notes.find(x=> x.id === id);
+        if(!n) return;
+        n.title = title || '(untitled)';
+        n.content = body;
+        saveData(STORAGE_KEYS.NOTES, notes);
+        renderNotes();
+        statusMsg.textContent = 'Note updated';
+      }
+      closeModal();
+    });
+
+    function closeModal(){
+      modalTarget = null;
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden','true');
+    }
+
+    /***********************
+     * Keyboard shortcuts
+     ***********************/
+    document.addEventListener('keydown', (e)=>{
+      if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){
+        e.preventDefault();
+        searchInput.focus();
+      }
+      if(e.key === 'Escape') closeModal();
+    });
+
+    /***********************
+     * Helpers & startup
+     ***********************/
+    function checkAllDone(){
+      if(tasks.length > 0 && tasks.every(t=> t.done)){
+        statusMsg.textContent = 'All tasks done — awesome! 🎉 Keep it up.';
+      } else if(tasks.length === 0){
+        statusMsg.textContent = 'No tasks yet — add one above ✨';
+      }
+    }
+
+    // initial render
+    renderTasks();
+    renderNotes();
+
+    // sample helpful demo tasks only if completely empty (first time use)
+    (function seedDemo(){
+      if(tasks.length === 0 && notes.length === 0) {
+        // keep it light, add two demo items
+        const sampleT = {
+          id: uid(),
+          title: 'Try this Smart To-Do app',
+          note: 'Tap ✎ to edit, ✓ to mark done',
+          dueDate: null,
+          priority: 'med',
+          done: false,
+          createdAt: nowISO()
+        };
+        tasks.unshift(sampleT);
+        const sampleN = { id: uid(), title: 'Welcome note', content: 'This is your notes space. Use it for quick memos, class reminders, or ideas.', createdAt: nowISO() };
+        notes.unshift(sampleN);
+        saveData(STORAGE_KEYS.TASKS, tasks);
+        saveData(STORAGE_KEYS.NOTES, notes);
+        renderTasks(); renderNotes();
+      }
+    })();
+
+    // tiny helper: respond when switching between tasks and notes to re-render counts
+    document.querySelectorAll('.tab').forEach(t=>{
+      t.addEventListener('click', ()=> { updateCounts(); });
+    });
+
+  </script>
+</body>
+</html>
